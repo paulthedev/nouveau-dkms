@@ -9583,41 +9583,6 @@ diff -ruN a/nouveau_drv.h b/nouveau_drv.h
  struct nouveau_channel;
  struct platform_device;
  
-diff -ruN a/nvkm/engine/gr/gf100.c b/nvkm/engine/gr/gf100.c
---- a/nvkm/engine/gr/gf100.c
-+++ b/nvkm/engine/gr/gf100.c
-@@ -1867,12 +1867,29 @@
- 	/* start HUB ucode running, it'll init the GPCs */
- 	nvkm_wr32(device, 0x40910c, 0x00000000);
- 	nvkm_wr32(device, 0x409100, 0x00000002);
-+
-+	/* Experimental: the FECS ready bit may precede the HUB init flag. */
-+	if (nvkm_msec(device, 200,
-+		if (nvkm_rd32(device, 0x409800) & 0x00000001)
-+			break;
-+	) >= 0) {
-+		int ret = gf100_gr_fecs_discover_zcull_image_size(gr, &gr->size_zcull);
-+
-+		nvkm_info(&gr->base.engine.subdev,
-+			  "zcull early: ret=%d size=%#x\n", ret, gr->size_zcull);
-+	}
-+
- 	if (nvkm_msec(device, 2000,
- 		if (nvkm_rd32(device, 0x409800) & 0x80000000)
- 			break;
- 	) < 0) {
--		gf100_gr_ctxctl_debug(gr);
--		return -EBUSY;
-+		if (!nvkm_rd32(device, 0x409804)) {
-+			gf100_gr_ctxctl_debug(gr);
-+			return -EBUSY;
-+		}
-+		nvkm_info(&gr->base.engine.subdev,
-+			  "zcull early cleared the HUB flag; size=%#x\n",
-+			  nvkm_rd32(device, 0x409804));
- 	}
- 
- 	gr->size = nvkm_rd32(device, 0x409804);
 diff -ruN a/nvkm/engine/gr/gm107.c b/nvkm/engine/gr/gm107.c
 --- a/nvkm/engine/gr/gm107.c
 +++ b/nvkm/engine/gr/gm107.c
